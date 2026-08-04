@@ -22,7 +22,9 @@ pagination qui duplique un enregistrement par frontière de page, `// TODO: filt
 working`, tout 403 réécrit en `DocType unavailable.`, pas de `continueOnFail`, credential
 `erpNextApi` distinct. À son crédit : `usableAsTool` et un `pairedItem` correct.
 
-Le dépôt n'est pas initialisé sous git (`git init` reste à faire si besoin).
+Le dépôt est sous git, `origin` pointant sur
+`github.com/tsnaketech/n8n-nodes-frappe`. La CI et la publication npm se déclenchent
+depuis GitHub — voir `.github/workflows/`.
 
 ## Règle n°0 — le credential et le transport se copient
 
