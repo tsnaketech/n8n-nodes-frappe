@@ -301,7 +301,7 @@ Más barato que Get Many cuando solo necesita uno o dos campos del primer docume
 
 Probado con n8n 2.x y Frappe Framework v15 y v16, en un sitio con `frappe`, `erpnext`, `hrms`, `lending`, `lms`, `insights`, `crm` y `helpdesk`.
 
-Frappe v16 no cambia nada de lo que el nodo utiliza: `/api/resource` (la API REST v1) sigue respondiendo junto al nuevo `/api/v2/document`, `limit_start` / `limit_page_length` / `filters` / `or_filters` / `order_by` se comportan igual, y los errores siguen llevando `exception`, `exc_type` y `_server_messages`. Conviene conocer una diferencia cuando falla una credencial: una llamada no autenticada a `frappe.auth.get_logged_user` devolvía `200 {"message":"Guest"}` en v15, mientras que v16 lanza una `PermissionError` y responde **403** — con claves incorrectas ambas devuelven **401**.
+Frappe v16 no cambia nada de lo que el nodo utiliza: `/api/resource` (la API REST v1) sigue respondiendo junto a `/api/v2/document` (presente también en la 15), `limit_start` / `limit_page_length` / `filters` / `or_filters` / `order_by` se comportan igual, y los errores siguen llevando `exception`, `exc_type` y `_server_messages`. Conviene conocer una diferencia cuando falla una credencial: una llamada no autenticada a `frappe.auth.get_logged_user` devolvía `200 {"message":"Guest"}` en v15, mientras que v16 lanza una `PermissionError` y responde **403** — con claves incorrectas ambas devuelven **401**.
 
 Más allá de `/api/resource`, el nodo llama a cinco métodos del framework: `frappe.client.submit`, `frappe.client.cancel`, `frappe.client.rename_doc`, `frappe.client.get_count` y `frappe.client.get_value`. Los cinco vienen con el propio Frappe Framework, en ambas versiones mayores.
 

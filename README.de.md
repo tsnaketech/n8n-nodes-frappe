@@ -301,7 +301,7 @@ Günstiger als Get Many, wenn Sie nur ein oder zwei Felder des ersten passenden 
 
 Getestet mit n8n 2.x und Frappe Framework v15 und v16, auf einer Site mit `frappe`, `erpnext`, `hrms`, `lending`, `lms`, `insights`, `crm` und `helpdesk`.
 
-Frappe v16 ändert nichts, worauf sich der Node stützt: `/api/resource` (die REST-API v1) antwortet weiterhin neben dem neuen `/api/v2/document`, `limit_start` / `limit_page_length` / `filters` / `or_filters` / `order_by` verhalten sich wie zuvor, und Fehler tragen weiterhin `exception`, `exc_type` und `_server_messages`. Ein Unterschied ist bei fehlschlagenden Zugangsdaten wissenswert: ein nicht authentifizierter Aufruf von `frappe.auth.get_logged_user` lieferte in v15 `200 {"message":"Guest"}`, während v16 eine `PermissionError` auslöst und **403** antwortet — falsche Schlüssel ergeben in beiden Fällen **401**.
+Frappe v16 ändert nichts, worauf sich der Node stützt: `/api/resource` (die REST-API v1) antwortet weiterhin neben `/api/v2/document` (das es auch auf 15 gibt), `limit_start` / `limit_page_length` / `filters` / `or_filters` / `order_by` verhalten sich wie zuvor, und Fehler tragen weiterhin `exception`, `exc_type` und `_server_messages`. Ein Unterschied ist bei fehlschlagenden Zugangsdaten wissenswert: ein nicht authentifizierter Aufruf von `frappe.auth.get_logged_user` lieferte in v15 `200 {"message":"Guest"}`, während v16 eine `PermissionError` auslöst und **403** antwortet — falsche Schlüssel ergeben in beiden Fällen **401**.
 
 Über `/api/resource` hinaus ruft der Node fünf Framework-Methoden auf: `frappe.client.submit`, `frappe.client.cancel`, `frappe.client.rename_doc`, `frappe.client.get_count` und `frappe.client.get_value`. Alle fünf gehören zu Frappe Framework selbst, in beiden Hauptversionen.
 

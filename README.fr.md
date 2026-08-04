@@ -301,7 +301,7 @@ Moins coûteux que Get Many quand vous n'avez besoin que d'un ou deux champs du 
 
 Testé avec n8n 2.x et Frappe Framework v15 et v16, sur un site portant `frappe`, `erpnext`, `hrms`, `lending`, `lms`, `insights`, `crm` et `helpdesk`.
 
-Frappe v16 ne change rien de ce sur quoi le nœud s'appuie : `/api/resource` (l'API REST v1) répond toujours à côté du nouveau `/api/v2/document`, `limit_start` / `limit_page_length` / `filters` / `or_filters` / `order_by` se comportent comme avant, et les erreurs portent toujours `exception`, `exc_type` et `_server_messages`. Une différence mérite d'être connue quand un credential échoue : un appel non authentifié à `frappe.auth.get_logged_user` répondait `200 {"message":"Guest"}` en v15, alors que la v16 lève une `PermissionError` et répond **403** — des clés fausses donnent **401** dans les deux cas.
+Frappe v16 ne change rien de ce sur quoi le nœud s'appuie : `/api/resource` (l'API REST v1) répond toujours à côté de `/api/v2/document` (présent en 15 également), `limit_start` / `limit_page_length` / `filters` / `or_filters` / `order_by` se comportent comme avant, et les erreurs portent toujours `exception`, `exc_type` et `_server_messages`. Une différence mérite d'être connue quand un credential échoue : un appel non authentifié à `frappe.auth.get_logged_user` répondait `200 {"message":"Guest"}` en v15, alors que la v16 lève une `PermissionError` et répond **403** — des clés fausses donnent **401** dans les deux cas.
 
 Au-delà de `/api/resource`, le nœud appelle cinq méthodes du framework : `frappe.client.submit`, `frappe.client.cancel`, `frappe.client.rename_doc`, `frappe.client.get_count` et `frappe.client.get_value`. Toutes les cinq sont livrées avec Frappe Framework lui-même, dans les deux versions majeures.
 
