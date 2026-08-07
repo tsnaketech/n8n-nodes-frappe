@@ -36,13 +36,18 @@ const MAX_AUTO_PAGES = 1000;
  * `/api/...` always lives at the site root. Stripping them lets a user paste the URL their
  * browser displays (e.g. https://site/desk/hrms) instead of the bare site root.
  *
- * Mirror of the list in this package's `credentials/FrappeApi.credentials.ts`, which cannot
- * import this file: a credential is loaded without the node. Keep the two in sync, in all
- * seven packages.
+ * Leaving the path in place does not fail loudly: Frappe serves the SPA's `index.html` with
+ * **HTTP 200** for `/crm/api/method/...`, so the node would parse HTML as a document.
  *
- * `desk` is the Frappe v16 mount for the Desk, which lived at `app` up to v15. `hrms` comes
- * before `hr` on purpose — the alternation below is ordered, and `/hrms` must not be matched
- * as `/hr` followed by a stray `ms`.
+ * Mirror of the list in this package's `credentials/FrappeApi.credentials.ts`, which cannot
+ * import this file: a credential is loaded without the node. There the list becomes a regex
+ * alternation — change both together, in all seven packages.
+ *
+ * `desk` is the Frappe v16 mount for the Desk, which lived at `app` up to v15. Both are
+ * listed so the same credential works against either major version. Since v16 the Desk URL
+ * also carries the workspace — `/desk/hrms` for Frappe HR — hence the truncation below.
+ * `hrms` comes before `hr` on purpose: the alternation is ordered, and `/hrms` must not be
+ * matched as `/hr` followed by a stray `ms`.
  */
 const SPA_MOUNT_PATHS = [
 	'desk',

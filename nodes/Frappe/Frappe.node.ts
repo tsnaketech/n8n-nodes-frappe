@@ -32,11 +32,34 @@ import {
 import type { FrappeDocField, FrappeDocTypeMeta } from './types';
 import { DATE_FIELDTYPES, DATETIME_FIELDTYPES, TIME_FIELDTYPES } from './types';
 
-/** Date or datetime carrying no timezone: `2026-08-15`, `2026-08-15T17:00:00`. */
-const NAIVE_DATE_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+/**
+ * Date or datetime carrying no timezone: `2026-08-15`, `2026-08-15T17:00:00`.
+ *
+ * The hour is two digits, not `\d{1,2}`, so that this pattern is the same in the seven
+ * packages of the family. A single-digit `2026-08-15T9:00` therefore falls through to
+ * `new Date()` below, which rejects it — V8 only accepts the padded form — and the value is
+ * handed to Frappe untouched, which refuses it with an explicit error. Failing there is
+ * preferable to the other half of the trade: `2026-08-15 9:00`, with a space, *is* accepted
+ * by `new Date()`, but as server-local time, so a naive wall-clock value would be shifted
+ * into the workflow's timezone without anyone noticing.
+ *
+ * Group 2 is `HH:mm` as a whole and group 3 the seconds — the bare time of a Frappe `Time`
+ * field is matched by `NAIVE_TIME_PATTERN` below, which does still pad.
+ */
+const NAIVE_DATE_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::(\d{2}))?)?$/;
 
 /** Bare wall-clock time: `9:00`, `09:00`, `17:30:00`. */
 const NAIVE_TIME_PATTERN = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+
+/**
+ * Instant carrying an explicit zone: `2026-08-15T09:00:00.000+02:00`, `...Z`.
+ *
+ * This is what an n8n date picker, `{{ $now }}` or an upstream API produces, and the only
+ * shape that *needs* the doctype meta: a naive value is already in Frappe's own shape and
+ * survives an absent meta untouched. See `assertNormalizableWithoutMeta`.
+ */
+const ZONED_INSTANT_PATTERN =
+	/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/;
 
 /**
  * Formats an instant as wall-clock time in a given timezone.
@@ -69,8 +92,11 @@ function pad(value: string | undefined, fallback = '00'): string {
  *
  * A value that already carries a timezone (`...Z`, `...+02:00`) is converted to the
  * workflow's timezone. A value that is already naive is passed through untouched — the user
- * entered wall-clock time and reinterpreting it would shift it — after padding a bare `9:00`
- * into the `09:00:00` Frappe expects.
+ * entered wall-clock time and reinterpreting it would shift it.
+ *
+ * Padding only happens on a **bare** time (`9:00` on a `Time` field), which
+ * `NAIVE_TIME_PATTERN` accepts. Inside a datetime the hour must already be two digits —
+ * see `NAIVE_DATE_PATTERN` for why the family settled on that.
  */
 function normalizeTemporal(value: string, fieldtype: string, timeZone: string): string {
 	const trimmed = value.trim();
@@ -81,7 +107,7 @@ function normalizeTemporal(value: string, fieldtype: string, timeZone: string): 
 		if (naive) return `${pad(naive[1])}:${naive[2]}:${pad(naive[3])}`;
 
 		const naiveDate = NAIVE_DATE_PATTERN.exec(trimmed);
-		if (naiveDate) return `${pad(naiveDate[2])}:${pad(naiveDate[3])}:${pad(naiveDate[4])}`;
+		if (naiveDate) return `${naiveDate[2] ?? '00:00'}:${naiveDate[3] ?? '00'}`;
 
 		const parsed = new Date(trimmed);
 		return Number.isNaN(parsed.getTime()) ? value : formatInTimeZone(parsed, timeZone, 'time');
@@ -90,7 +116,7 @@ function normalizeTemporal(value: string, fieldtype: string, timeZone: string): 
 	const naive = NAIVE_DATE_PATTERN.exec(trimmed);
 	if (naive) {
 		if (DATE_FIELDTYPES.has(fieldtype)) return naive[1];
-		return `${naive[1]} ${pad(naive[2])}:${pad(naive[3])}:${pad(naive[4])}`;
+		return `${naive[1]} ${naive[2] ?? '00:00'}:${naive[3] ?? '00'}`;
 	}
 
 	const parsed = new Date(trimmed);
@@ -141,6 +167,41 @@ function normalizeDates(
 	return normalized;
 }
 
+/**
+ * Refuses to write zoned timestamps when the doctype definition could not be read.
+ *
+ * `normalizeDates` is driven entirely by that definition: without it the map of temporal
+ * fields is empty and every value goes out untouched. On a naive value that costs nothing —
+ * it is already what Frappe stores. On a zoned one it does: the offset either gets rejected
+ * or, worse, silently reinterpreted, and neither outcome points at the real cause, which is
+ * a missing read permission on the `DocType` doctype rather than anything in the workflow.
+ *
+ * Deliberately narrow: a field the node cannot classify is only worth failing on when its
+ * value could not have been meant literally.
+ */
+function assertNormalizableWithoutMeta(
+	context: IExecuteFunctions,
+	body: IDataObject,
+	docType: string,
+	itemIndex: number,
+): void {
+	const zoned = Object.entries(body)
+		.filter(([, value]) => typeof value === 'string' && ZONED_INSTANT_PATTERN.test(value.trim()))
+		.map(([key]) => key);
+
+	if (zoned.length === 0) return;
+
+	throw new NodeOperationError(
+		context.getNode(),
+		`The definition of "${docType}" could not be read, so ${zoned.join(', ')} cannot be converted to the site's timezone`,
+		{
+			itemIndex,
+			description:
+				'To know which fields hold a date, the node reads the "DocType" doctype, which needs its own read permission — the role behind this credential does not have it. Grant it, or send these fields already naive ("2026-08-15 09:00:00"), which Frappe stores as-is.',
+		},
+	);
+}
+
 /** Reads a `json`-typed parameter, which arrives as a string unless an expression produced it. */
 function parseJsonParameter(
 	context: IExecuteFunctions,
@@ -183,6 +244,15 @@ export class Frappe implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Frappe',
 		name: 'frappe',
+		// The only node of the family shipping real themed variants: `frappe.svg` is a blue
+		// #2490EF badge with a white glyph, `frappe.dark.svg` a navy #0B1220 badge with a light
+		// blue one. The six application nodes carry a single opaque badge each and silence
+		// `icon-prefer-themed-variants` instead — see the comment on their `icon`.
+		//
+		// The key names the UI theme, not the ink colour: the file drawn for a dark interface
+		// belongs under `dark`, whatever its glyph is. Swapping the two makes the icon vanish in
+		// both themes, and nothing reports it — the mistake only shows in the theme you are not
+		// developing in.
 		icon: { light: 'file:../../icons/frappe.svg', dark: 'file:../../icons/frappe.dark.svg' },
 		group: ['transform'],
 		version: 1,
@@ -243,8 +313,10 @@ export class Frappe implements INodeType {
 			try {
 				meta = await loadDoctypeMeta.call(this, docType);
 			} catch {
-				// Reading DocType needs its own permission. Losing it costs date normalization and
-				// the submittable check, not the operation itself — Frappe validates anyway.
+				// Reading DocType needs its own permission. Losing it degrades rather than aborts:
+				// the submittable check is skipped, since Frappe enforces it anyway, and dates are
+				// left alone. Only a zoned timestamp is fatal — `assertNormalizableWithoutMeta`
+				// explains why.
 				meta = null;
 			}
 
@@ -272,6 +344,7 @@ export class Frappe implements INodeType {
 							: { ...((mapper.value ?? {}) as IDataObject) };
 
 					const meta = await readMeta(docType);
+					if (meta === null) assertNormalizableWithoutMeta(this, body, docType, i);
 					const normalized = normalizeDates(body, meta?.fields ?? [], timeZone);
 
 					if (operation === 'create') {
@@ -350,12 +423,26 @@ export class Frappe implements INodeType {
 						{},
 						i,
 					)) as IDataObject;
-					const result = await frappeMethodRequest.call(
-						this,
-						'frappe.client.submit',
-						{ doc },
-						i,
-					);
+
+					// Same guard as the HRMS and Lending nodes. Frappe would refuse the second
+					// submit anyway, but through a server-side traceback; checking the docstatus we
+					// have just read costs nothing and says what is actually wrong.
+					const submitDocstatus = Number(doc.docstatus ?? 0);
+					if (submitDocstatus !== 0) {
+						throw new NodeOperationError(
+							this.getNode(),
+							submitDocstatus === 1
+								? `Document ${documentId} is already submitted`
+								: `Document ${documentId} is cancelled: it can no longer be submitted`,
+							{
+								itemIndex: i,
+								description:
+									'A cancelled document cannot be resubmitted. It has to be amended from Frappe, which creates a new draft linked to the previous one.',
+							},
+						);
+					}
+
+					const result = await frappeMethodRequest.call(this, 'frappe.client.submit', { doc }, i);
 					returnData.push({ json: result as IDataObject, pairedItem: { item: i } });
 				} else if (resource === 'document' && operation === 'cancel') {
 					const documentId = this.getNodeParameter('documentId', i, undefined, {
@@ -371,6 +458,34 @@ export class Frappe implements INodeType {
 								itemIndex: i,
 								description:
 									'Submit and Cancel only apply to a doctype whose Is Submittable box is ticked. Use Delete instead.',
+							},
+						);
+					}
+
+					// Unlike Submit above, `frappe.client.cancel` only needs the name, so this GET
+					// exists solely for the guard. It is kept for parity with the HRMS and Lending
+					// nodes: one extra read is a fair price for telling a draft apart from an
+					// already-cancelled document, which Frappe reports as the same generic error.
+					const currentDoc = (await frappeApiRequest.call(
+						this,
+						'GET',
+						`${basePath}/${encodeURIComponent(documentId)}`,
+						{},
+						{},
+						i,
+					)) as IDataObject;
+
+					const cancelDocstatus = Number(currentDoc.docstatus ?? 0);
+					if (cancelDocstatus !== 1) {
+						throw new NodeOperationError(
+							this.getNode(),
+							cancelDocstatus === 0
+								? `Document ${documentId} is a draft: there is nothing to cancel`
+								: `Document ${documentId} is already cancelled`,
+							{
+								itemIndex: i,
+								description:
+									'Only a submitted document (docstatus 1) can be cancelled. A draft is removed with the Delete operation.',
 							},
 						);
 					}

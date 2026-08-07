@@ -34,13 +34,19 @@ export async function searchDoctypes(
 		ILoadOptionsFunctions,
 		Parameters<typeof frappeApiRequest>,
 		Promise<IDataObject[]>
-	>(this, 'GET', '/api/resource/DocType', {}, {
-		fields: ['name', 'module'],
-		filters,
-		order_by: 'name asc',
-		limit_start: start,
-		limit_page_length: SEARCH_PAGE_SIZE,
-	});
+	>(
+		this,
+		'GET',
+		'/api/resource/DocType',
+		{},
+		{
+			fields: ['name', 'module'],
+			filters,
+			order_by: 'name asc',
+			limit_start: start,
+			limit_page_length: SEARCH_PAGE_SIZE,
+		},
+	);
 
 	return {
 		results: doctypes.map((doctype) => ({

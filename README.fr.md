@@ -52,7 +52,7 @@ Deux points à porter à son crédit : il est `usableAsTool` et il renseigne cor
 
 ## Credentials
 
-Ce package utilise un seul type de credential, **Frappe API** (`frappeApi`) — le *même* que les nœuds Frappe CRM, Frappe Helpdesk, Frappe HRMS, Frappe Insights, Frappe Learning et Frappe Lending. S'il est déjà configuré, ce nœud peut le sélectionner directement.
+Ce package utilise un seul type de credential, **Frappe API** (`frappeApi`) — le *même* que les nœuds Frappe CRM, Frappe Helpdesk, Frappe HR, Frappe Insights, Frappe Learning et Frappe Lending. S'il est déjà configuré, ce nœud peut le sélectionner directement.
 
 ### Générer les clés d'API dans Frappe
 
@@ -78,7 +78,7 @@ Coller l'URL affichée par le navigateur fonctionne : `https://mon-site.frappe.c
 
 Au-delà des permissions du doctype sur lequel vous travaillez :
 
-- **lecture sur `DocType`** — le sélecteur de doctype, le mapper de champs, la normalisation des dates et le garde-fou Submit/Cancel lisent tous la définition du doctype. Sans elle, le nœud fonctionne encore, mais il faut saisir les noms de doctype et de champs soi-même ;
+- **lecture sur `DocType`** — le sélecteur de doctype, le mapper de champs, la normalisation des dates et le garde-fou Submit/Cancel lisent tous la définition du doctype. Sans elle, le nœud fonctionne encore, mais il faut saisir les noms de doctype et de champs soi-même — et, plus rien n'indiquant quels champs portent une date, une valeur avec fuseau (ce que produit le sélecteur de date de n8n) est **refusée avec un message explicite** au lieu d'être envoyée telle quelle et décalée en silence. Les valeurs déjà sans fuseau passent inchangées ;
 - **submit** et **cancel** sont des permissions à part entière, distinctes de `write` ;
 - **rename** est également une permission à part, et le doctype doit avoir `allow_rename` coché ;
 - `Method > Call` n'atteint que les fonctions décorées `@frappe.whitelist()`. Tout le reste répond 403, quels que soient les rôles.
@@ -131,6 +131,7 @@ Le champ **Document** des opérations sur un document unique fonctionne pareil, 
 - Les champs `Link` et `Dynamic Link` sont du texte libre plutôt que des listes : le doctype cible peut porter des millions de lignes, et le mapper n'a pas de recherche serveur. Résolvez le lien avec une étape **Get Value** si vous ne disposez que d'un libellé lisible.
 - Si la règle de nommage du doctype est **Prompt**, un champ **Name (ID)** obligatoire est ajouté en tête : ce doctype attend que vous fournissiez la clé primaire.
 - **Update** ne marque rien comme obligatoire. C'est une mise à jour partielle ; n'envoyez que les champs que vous modifiez.
+- **Les Custom Fields sont inclus.** Frappe garde les champs ajoutés après coup dans un doctype `Custom Field` distinct et ne les assemble qu'en mémoire : lire une définition de doctype en REST renvoie donc un schéma incomplet. Le nœud lit les deux sources et les fusionne dans l'ordre du formulaire. Si l'utilisateur d'API ne peut pas lire `Custom Field`, le formulaire se rabat sur les champs standards au lieu d'échouer.
 - En basculant le mapper sur **Map Automatically**, le JSON de l'item entrant est envoyé tel quel comme corps du document.
 
 ### Options de Get Many

@@ -70,6 +70,7 @@ nodes/Frappe/
   methods/
     listSearch.ts                 searchDoctypes, searchDocuments
     resourceMapping.ts            getFieldsForCreate, getFieldsForUpdate, loadDoctypeMeta
+                                  (+ fusion des Custom Fields, voir plus bas)
   descriptions/
     CommonDescription.ts          docType, documentId, options de Get Many
     DocumentDescription.ts        opérations et champs de la ressource Document
@@ -171,9 +172,41 @@ Ce qui a été couvert lors de la mise en place, et qu'un changement de fond doi
   `catch` de la boucle ne doit envelopper que les erreurs **inattendues**.
 - Le nœud expose `usableAsTool: true` — garder les `description` et `action` des opérations
   lisibles, elles servent de documentation à l'agent.
+- Dates : `normalizeDates()` est piloté par le **fieldtype** lu dans la meta, jamais par une
+  liste de noms de champs — le nœud écrit n'importe quel doctype. Si la meta est illisible
+  (permission manquante sur `DocType`), `assertNormalizableWithoutMeta()` refuse les valeurs
+  portant un fuseau explicite plutôt que de les envoyer telles quelles : une valeur naïve est
+  déjà dans la forme attendue, une valeur zonée ne l'est pas et serait décalée en silence.
+- **`docType` et `documentId` sont des `resourceLocator`** (modes recherche et saisie libre,
+  alimentés par `searchDoctypes` / `searchDocuments`). Les lire **toujours** avec
+  `{ extractValue: true }` : sans ça, `getNodeParameter` rend l'objet `{ __rl, mode, value }`
+  et l'URL reçoit `[object Object]`. Même règle dans les six packages applicatifs.
 - Rien de spécifique à un doctype dans `GenericFunctions.ts`. La meta du doctype est lue à
   l'exécution (`loadDoctypeMeta`) et mise en cache par exécution, jamais codée en dur : c'est
   ce qui remplace les listes `DATE_FIELDS` / `TIME_FIELDS` des nœuds applicatifs.
+
+## Meta du doctype : les Custom Fields ne sont pas dans `DocType.fields`
+
+`loadDoctypeMeta()` lit `/api/resource/DocType/<nom>` **puis** les documents `Custom Field` du
+doctype, et les fusionne en respectant leur ancre `insert_after` — l'ordre du formulaire Desk,
+qui compte sur un doctype à plus de cent champs.
+
+Ce n'est pas un raffinement. Frappe garde les champs ajoutés après coup dans un doctype
+distinct et ne les assemble qu'en mémoire : la lecture REST renvoie donc un schéma
+**incomplet**. Sur une instance Frappe HR standard, `Employee.grade`, `employment_type` et
+`default_shift` sont des Custom Fields. Deux conséquences, mesurées :
+
+- le resource mapper n'offrait aucun moyen d'écrire ces champs ;
+- `normalizeDates()` ne voyait pas un champ Date personnalisé, dont la valeur partait en
+  ISO 8601 avec décalage au lieu de la forme naïve que Frappe stocke — c'est le cas de
+  `value_date` sur `Sales Invoice`, `GL Entry` et `Journal Entry`.
+
+La lecture des `Custom Field` **dégrade au lieu d'échouer** : ce doctype a sa propre
+permission, et perdre les personnalisations vaut mieux que perdre le doctype. Ne pas
+transformer ce `catch` en erreur.
+
+Corollaire pour les autres packages : pour savoir si un champ est un `Link` et vers quoi, il
+faut interroger les deux sources, pas seulement `DocType.fields`.
 
 ## Documentation
 
@@ -183,6 +216,17 @@ l'utilisateur (nouvelle opération, nouveau credential, prérequis) doit être r
 
 `docs/CREDENTIALS.md` décrit l'architecture du credential partagé pour les **sept** packages ;
 une modification du credential ou du transport s'y documente.
+
+## GitHub Actions
+
+Les workflows GitHub Actions doivent toujours utiliser des versions existantes et stables
+des actions officielles. **Ne jamais inventer ou supposer une version majeure.**
+
+- Vérifier la dernière version disponible avant de modifier un workflow.
+- Préférer un tag de version (`@v4`, `@v5`, etc.) ou, idéalement, un commit SHA lorsque la
+  reproductibilité ou la sécurité est importante.
+- Si la version n'est pas certaine, consulter le dépôt officiel de l'action plutôt que de
+  la deviner.
 
 ## Publication
 

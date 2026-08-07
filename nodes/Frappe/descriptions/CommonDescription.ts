@@ -156,8 +156,7 @@ export const getManyFields: INodeProperties[] = [
 				type: 'number',
 				default: 0,
 				typeOptions: { minValue: 0 },
-				description:
-					'Number of records to skip (limit_start). Ignored when Return All is enabled.',
+				description: 'Number of records to skip (limit_start). Ignored when Return All is enabled.',
 			},
 			{
 				displayName: 'Or Filters (JSON)',

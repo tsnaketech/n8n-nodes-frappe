@@ -52,7 +52,7 @@ Zwei Dinge macht er richtig und das sei ihm angerechnet: er ist `usableAsTool` u
 
 ## Zugangsdaten
 
-Dieses Paket verwendet einen einzigen Zugangsdaten-Typ, **Frappe API** (`frappeApi`) — denselben wie die Nodes Frappe CRM, Frappe Helpdesk, Frappe HRMS, Frappe Insights, Frappe Learning und Frappe Lending. Wenn er bereits eingerichtet ist, kann dieser Node ihn direkt auswählen.
+Dieses Paket verwendet einen einzigen Zugangsdaten-Typ, **Frappe API** (`frappeApi`) — denselben wie die Nodes Frappe CRM, Frappe Helpdesk, Frappe HR, Frappe Insights, Frappe Learning und Frappe Lending. Wenn er bereits eingerichtet ist, kann dieser Node ihn direkt auswählen.
 
 ### API-Schlüssel in Frappe erzeugen
 
@@ -78,7 +78,7 @@ Die im Browser angezeigte URL einzufügen funktioniert ebenfalls: `https://meine
 
 Zusätzlich zu den Berechtigungen des Doctypes, mit dem Sie arbeiten:
 
-- **Lesen auf `DocType`** — die Doctype-Auswahl, der Feld-Mapper, die Datumsnormalisierung und die Submit/Cancel-Prüfung lesen alle die Doctype-Definition. Ohne diese Berechtigung funktioniert der Node weiterhin, aber Doctype- und Feldnamen müssen von Hand eingetragen werden;
+- **Lesen auf `DocType`** — die Doctype-Auswahl, der Feld-Mapper, die Datumsnormalisierung und die Submit/Cancel-Prüfung lesen alle die Doctype-Definition. Ohne diese Berechtigung funktioniert der Node weiterhin, aber Doctype- und Feldnamen müssen von Hand eingetragen werden — und da dann nichts mehr angibt, welche Felder ein Datum tragen, wird ein Wert mit Zeitzone (was die Datumsauswahl von n8n erzeugt) **mit einer klaren Meldung abgelehnt**, statt unverändert gesendet und still verschoben zu werden. Werte ohne Zeitzone gehen unverändert durch;
 - **submit** und **cancel** sind eigenständige Berechtigungen, getrennt von `write`;
 - **rename** ist ebenfalls eine eigene Berechtigung, und der Doctype muss `allow_rename` gesetzt haben;
 - `Method > Call` erreicht nur Funktionen mit dem Dekorator `@frappe.whitelist()`. Alles andere antwortet mit 403, unabhängig von den Rollen.
@@ -131,6 +131,7 @@ Das Feld **Document** der Operationen auf ein einzelnes Dokument funktioniert ge
 - `Link`- und `Dynamic Link`-Felder sind Freitext statt Dropdown: der Zieldoctype kann Millionen Zeilen enthalten, und der Mapper hat keine serverseitige Suche. Lösen Sie den Link mit einem **Get Value**-Schritt auf, wenn Sie nur eine lesbare Bezeichnung haben.
 - Steht die Namensregel des Doctypes auf **Prompt**, wird oben ein Pflichtfeld **Name (ID)** ergänzt: dieser Doctype erwartet den Primärschlüssel von Ihnen.
 - **Update** markiert nichts als Pflichtfeld. Es ist eine partielle Aktualisierung; senden Sie nur die Felder, die Sie ändern.
+- **Custom Fields sind enthalten.** Frappe hält nachträglich ergänzte Felder in einem eigenen Doctype `Custom Field` und setzt sie erst im Speicher zusammen — eine Doctype-Definition über REST liefert daher ein unvollständiges Schema. Der Node liest beide Quellen und führt sie in der Reihenfolge des Formulars zusammen. Darf der API-Benutzer `Custom Field` nicht lesen, fällt das Formular auf die Standardfelder zurück, statt zu scheitern.
 - Stellt man den Mapper auf **Map Automatically**, wird das JSON des eingehenden Items unverändert als Dokumentinhalt gesendet.
 
 ### Optionen von Get Many

@@ -52,7 +52,7 @@ Dos cosas hay que reconocerle: es `usableAsTool` y establece `pairedItem` correc
 
 ## Credenciales
 
-Este paquete usa un único tipo de credencial, **Frappe API** (`frappeApi`) — el *mismo* que los nodos Frappe CRM, Frappe Helpdesk, Frappe HRMS, Frappe Insights, Frappe Learning y Frappe Lending. Si ya la tiene configurada, este nodo puede seleccionarla directamente.
+Este paquete usa un único tipo de credencial, **Frappe API** (`frappeApi`) — el *mismo* que los nodos Frappe CRM, Frappe Helpdesk, Frappe HR, Frappe Insights, Frappe Learning y Frappe Lending. Si ya la tiene configurada, este nodo puede seleccionarla directamente.
 
 ### Generar las claves de API en Frappe
 
@@ -78,7 +78,7 @@ Pegar la URL que muestra el navegador también funciona: `https://mi-sitio.frapp
 
 Además de los permisos del doctype con el que trabaje:
 
-- **lectura sobre `DocType`** — el selector de doctype, el mapeador de campos, la normalización de fechas y la comprobación previa de Submit/Cancel leen la definición del doctype. Sin ese permiso el nodo sigue funcionando, pero hay que escribir los nombres de doctype y de campo a mano;
+- **lectura sobre `DocType`** — el selector de doctype, el mapeador de campos, la normalización de fechas y la comprobación previa de Submit/Cancel leen la definición del doctype. Sin ese permiso el nodo sigue funcionando, pero hay que escribir los nombres de doctype y de campo a mano — y, como ya nada indica qué campos son fechas, un valor con zona horaria (lo que produce el selector de fechas de n8n) se **rechaza con un mensaje explícito** en vez de enviarse tal cual y desplazarse en silencio. Los valores que ya no llevan zona pasan sin cambios;
 - **submit** y **cancel** son permisos propios, distintos de `write`;
 - **rename** también es un permiso propio, y el doctype debe tener `allow_rename` marcado;
 - `Method > Call` solo alcanza funciones decoradas con `@frappe.whitelist()`. El resto responde 403 con independencia de los roles.
@@ -131,6 +131,7 @@ El campo **Document** de las operaciones sobre un único documento funciona igua
 - Los campos `Link` y `Dynamic Link` son texto libre y no desplegables: el doctype de destino puede tener millones de filas y el mapeador no dispone de búsqueda en el servidor. Resuelva el enlace con un paso **Get Value** si solo tiene una etiqueta legible.
 - Si la regla de nombrado del doctype es **Prompt**, se añade al principio un campo **Name (ID)** obligatorio: ese doctype espera que usted aporte la clave primaria.
 - **Update** no marca nada como obligatorio. Es una actualización parcial; envíe solo los campos que cambia.
+- **Los Custom Fields están incluidos.** Frappe guarda los campos añadidos después en un doctype `Custom Field` aparte y solo los ensambla en memoria, así que leer una definición de doctype por REST devuelve un esquema incompleto. El nodo lee ambas fuentes y las fusiona en el orden del formulario. Si el usuario de API no puede leer `Custom Field`, el formulario recurre a los campos estándar en lugar de fallar.
 - Al pasar el mapeador a **Map Automatically**, el JSON del ítem entrante se envía tal cual como cuerpo del documento.
 
 ### Opciones de Get Many

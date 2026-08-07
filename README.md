@@ -52,7 +52,7 @@ The bundled node does two things right that are worth crediting: it is `usableAs
 
 ## Credentials
 
-This package uses a single credential type, **Frappe API** (`frappeApi`) — the *same* credential type as the Frappe CRM, Frappe Helpdesk, Frappe HRMS, Frappe Insights, Frappe Learning and Frappe Lending nodes. If you already have it configured, this node can select it directly.
+This package uses a single credential type, **Frappe API** (`frappeApi`) — the *same* credential type as the Frappe CRM, Frappe Helpdesk, Frappe HR, Frappe Insights, Frappe Learning and Frappe Lending nodes. If you already have it configured, this node can select it directly.
 
 ### Generating API keys in Frappe
 
@@ -78,7 +78,7 @@ Pasting the URL your browser shows is fine: `https://my-site.frappe.cloud/desk/h
 
 Beyond the permissions of whatever doctype you are working with:
 
-- **read on `DocType`** — the doctype picker, the field mapper, date normalization and the Submit/Cancel guard all read the doctype definition. Without it the node still works, but you have to type the doctype and field names yourself;
+- **read on `DocType`** — the doctype picker, the field mapper, date normalization and the Submit/Cancel guard all read the doctype definition. Without it the node still works, but you have to type the doctype and field names yourself — and, since nothing then says which fields hold a date, a value that carries a timezone (what the n8n date picker produces) is **refused with an explicit message** rather than sent as-is and silently shifted. Values that already have no timezone go through unchanged;
 - **submit / cancel** are permissions of their own, distinct from `write`;
 - **rename** is a permission of its own, and the doctype must have `allow_rename` ticked;
 - `Method > Call` only reaches functions decorated `@frappe.whitelist()`. Anything else answers 403 whatever your roles.
@@ -131,6 +131,7 @@ The **Document** field on the single-document operations works the same way, sea
 - `Link` and `Dynamic Link` fields are plain text rather than dropdowns: the target doctype can hold millions of rows and the mapper has no server-side search. Resolve the link with a **Get Value** step if you only have a human-readable label.
 - If the doctype's naming is set to **Prompt**, a required **Name (ID)** field is added at the top: that doctype expects you to supply the primary key.
 - **Update** marks nothing as required. It is a partial update; send only the fields you are changing.
+- **Custom Fields are included.** Frappe keeps fields added after the fact in a separate `Custom Field` doctype and only assembles them in memory, so reading a doctype definition over REST returns an incomplete schema. The node reads both sources and merges them in form order. If the API user cannot read `Custom Field`, the form falls back to the standard fields instead of failing.
 - Switching the mapper to **Map Automatically** sends the incoming item's JSON as the document body, unchanged.
 
 ### Get Many options
