@@ -138,7 +138,7 @@ Ce qui a été couvert lors de la mise en place, et qu'un changement de fond doi
 
 - **Langue** : code, commentaires et libellés d'interface en **anglais**. Ce fichier reste en
   **français**, comme dans les six autres packages.
-- Prettier (`.prettierrc.js`) : **tabulations**, largeur 100, guillemets simples,
+- Prettier (`prettier.config.js`) : **tabulations**, largeur 100, guillemets simples,
   points-virgules, virgules finales partout, fins de ligne LF.
 - ESLint : config `@n8n/node-cli/eslint`, non personnalisée. Elle impose les règles n8n sur le
   nommage des paramètres, `displayName`, l'ordre alphabétique des options, etc. — ce sont de
